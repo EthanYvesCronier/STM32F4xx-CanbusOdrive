@@ -37,3 +37,4 @@ build
 .vscode/c_cpp_properties.json
 *.code-workspace
 platformio.local.ini
+/Debug F446 Nucleo64/
