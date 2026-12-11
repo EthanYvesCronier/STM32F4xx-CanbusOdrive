@@ -36,6 +36,12 @@
 #include "grbl/pin_bits_masks.h"
 #include "grbl/state_machine.h"
 #include "grbl/machine_limits.h"
+#include "grbl/system.h"
+#include "grbl/alarms.h"
+
+#if ODRIVE_CAN_ENABLE
+#include "odrive_can.h"
+#endif
 
 #if I2C_ENABLE
 #include "i2c.h"
@@ -661,6 +667,18 @@ static void stepperEnable (axes_signals_t enable, bool hold)
 // Starts stepper driver ISR timer and forces a stepper driver interrupt callback
 static void stepperWakeUp (void)
 {
+#if ODRIVE_CAN_ENABLE
+    // Refuse to start motion unless every ODrive has confirmed (via CAN
+    // heartbeat) that it is already in closed loop control. This mirrors
+    // odrive_can_startup()'s boot-time gate for the case where an ODrive
+    // dropped offline/faulted after boot and then a new cycle is started.
+    if(!odrive_can_ready()) {
+        system_raise_alarm(Alarm_MotorFault);
+        return;
+    }
+    odrive_can_set_streaming(true);
+#endif
+
     hal.stepper.enable((axes_signals_t){AXES_BITMASK}, false);
 
     STEPPER_TIMER->ARR = hal.f_step_timer / 500; // ~2ms delay to allow drivers time to wake up.
@@ -1163,6 +1181,10 @@ inline static __attribute__((always_inline)) void stepper_dir_out (axes_signals_
 static void stepperGoIdle (bool clear_signals)
 {
     STEPPER_TIMER->DIER &= ~TIM_DIER_UIE;
+
+#if ODRIVE_CAN_ENABLE
+    odrive_can_set_streaming(false);
+#endif
 
     if(clear_signals) {
         stepper_dir_out((axes_signals_t){0});
@@ -3127,6 +3149,11 @@ bool driver_init (void)
 #endif
 
 #include "grbl/plugins_init.h"
+
+#if ODRIVE_CAN_ENABLE
+    // Kept here rather than in grbl/plugins_init.h so the core submodule stays unmodified.
+    odrive_can_init();
+#endif
 
 #if MPG_ENABLE == 1
     if(!hal.driver_cap.mpg_mode)
