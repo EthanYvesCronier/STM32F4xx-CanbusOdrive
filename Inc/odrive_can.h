@@ -34,8 +34,8 @@ void odrive_can_init (void);
 // streaming position commands to the ODrives.
 void odrive_can_set_streaming (bool on);
 
-// True only when every configured ODrive axis has reported (via CAN heartbeat)
-// that it is in AXIS_STATE_CLOSED_LOOP_CONTROL with no active axis error.
+// True only when the power-up or Unlock sequence has completed and every ODrive
+// axis reports (via CAN heartbeat) closed loop control with no active axis error.
 bool odrive_can_ready (void);
 
 #endif // _ODRIVE_CAN_H_

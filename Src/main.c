@@ -99,7 +99,9 @@ static void SystemClock_Config (void)
 
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-    RCC_OscInitTypeDef RCC_OscInitStruct = {
+    // EYC: internal RC oscillator (HSI), 16 MHz -> 180 MHz. Only trimmed to about
+    // +/-1%, which is outside what CAN at 500 kbit/s tolerates.
+    const RCC_OscInitTypeDef hsi_config = {
 #if RTC_ENABLE
         .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
         .LSEState       = RCC_LSE_ON,
@@ -116,6 +118,38 @@ static void SystemClock_Config (void)
         .PLL.PLLQ = 2,
         .PLL.PLLR = 2
     };
+
+  #if NUCLEO_F446_USE_STLINK_CLOCK
+
+    // EYC: 8 MHz clock from the ST-Link's crystal (MCO, the Nucleo-64 default
+    // wiring) in HSE bypass mode, 8 MHz -> 180 MHz. Same PLL output and bus
+    // clocks as the HSI setup, but crystal accurate, which CAN needs.
+    // Needs HSE_VALUE = 8000000, see stm32f4xx_hal_conf.h.
+    RCC_OscInitTypeDef RCC_OscInitStruct = {
+#if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState       = RCC_LSE_ON,
+#else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+#endif
+        .HSEState = RCC_HSE_BYPASS,
+        .PLL.PLLState = RCC_PLL_ON,
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = 8,
+        .PLL.PLLN = 360,
+        .PLL.PLLP = RCC_PLLP_DIV2,
+        .PLL.PLLQ = 2,
+        .PLL.PLLR = 2
+    };
+
+    // If the ST-Link clock is not connected (solder bridge SB50 open), HSE never
+    // becomes ready: fall back to the HSI setup so the board still boots.
+    if(HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+        RCC_OscInitStruct = hsi_config;
+
+  #else
+    RCC_OscInitTypeDef RCC_OscInitStruct = hsi_config;
+  #endif
 
     #define APB1CLKDIV RCC_HCLK_DIV4
     #define APB2CLKDIV RCC_HCLK_DIV2

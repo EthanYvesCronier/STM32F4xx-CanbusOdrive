@@ -46,7 +46,7 @@
 //#define BOARD_PROTONEER_3XX       // For use with Nucleo-F411RE and F446RE boards.
 //#define BOARD_STM32F401_UNI       // F401 CNC board
 //#define BOARD_STM32F407VET6_DEV   // F407 based industrial control board
-#define BOARD_MY_MACHINE            // EYC parallel SCARA, see boards/my_machine_map.h
+#define BOARD_MY_MACHINE            // EYC: parallel SCARA, see boards/my_machine_map.h
 
 // WARNING: BOARD_BTT_SKR_20 may fry your Trinamic drivers due to bad hardware design.
 //          The risk goes away if Q1 (HY1904C2) is shorted between source (S) and drain (D).
@@ -140,7 +140,7 @@
 // Optional control signals:
 // These will be assigned to aux input pins. Use the $pins command to check which pins are assigned.
 // NOTE: If not enough pins are available assignment will silently fail.
-#define PROBE_ENABLE            0 // Default enabled, uncomment to disable probe input or uncomment and set to 2 to enable relay switched probes.
+#define PROBE_ENABLE            0 // EYC: no probe fitted. Upstream default is enabled; 2 = relay switched probes.
 //#define PROBE2_ENABLE           1 // Enable second regular probe input, depending on the board the input assigned may be predefined.
 //#define TOOLSETTER_ENABLE       1 // Enable toolsetter input, depending on the board the input assigned may be predefined.
 //#define SAFETY_DOOR_ENABLE      1
@@ -167,37 +167,53 @@
 //#define Y_GANGED_LIM_MAX    1
 //#define Z_GANGED_LIM_MAX    1
 //
-/*EYC DEFINES*/
-#define N_AXIS 3 //Z unused for now. will be used to set the actuator height later for the string
-#define DEFAULT_HARD_LIMIT_ENABLE Off
-#define CANBUS_ENABLE 1
-#define CANBUS_BAUDRATE 2 // default fallback CANBUS_BAUDRATE equates to 500kbit/s used for this project, check baud[] for values
+// --- EYC: parallel SCARA with ODrive motors over CAN -------------------------
 
-// ODrive CAN Simple protocol motor control - replaces step/dir output for X and Y.
-// See Src/odrive_can.c for how sys.position (in "virtual steps") is streamed to each
-// ODrive as a Set_Input_Pos command, and how $100/$101 (steps/mm) should be set.
+#define N_AXIS                        3 // X and Y drive the right and left motors. Z is reserved
+                                         // for the actuator height, unused for now.
+#define DEFAULT_HARD_LIMIT_ENABLE   Off // No limit switches fitted.
+#define CANBUS_ENABLE                 1 // CAN bus to the ODrives.
+#define CANBUS_BAUDRATE               2 // 500 kbit/s (index into baud[] in grbl/canbus.c).
+#define NUCLEO_F446_USE_STLINK_CLOCK  1 // Run from the ST-Link's 8 MHz crystal clock instead of the
+                                         // internal RC oscillator, which is not accurate enough for
+                                         // CAN receive. Falls back to internal if the clock is absent.
+
+// ODrive CAN Simple protocol motor control - replaces step/dir output for the right and left
+// motors (grblHAL axes X and Y respectively, until the IK exists). See Src/odrive_can.c for how
+// sys.position (in "virtual steps") is streamed to each ODrive as a Set_Input_Pos command.
 #define ODRIVE_CAN_ENABLE             1 // Set to 0 to fall back to normal step/dir output.
-#define ODRIVE_X_NODE_ID              0 // CAN node id configured on the X axis ODrive (axisN.config.can.node_id).
-#define ODRIVE_Y_NODE_ID              1 // CAN node id configured on the Y axis ODrive.
-#define ODRIVE_STEPS_PER_REV      16384 // Virtual steps per motor revolution, matched to the AMT encoder's 16384 CPR.
-                                         // !! Set $100/$101 = ODRIVE_STEPS_PER_REV * (motor revolutions per mm of travel).
-                                         // !! This was 8192, so $100/$101 must be DOUBLED or every move comes out half size.
+#define CAN_TEST_ENABLE               0 // CAN bus tester, console commands for bring-up and fault finding:
+                                         //   $CANSTAT status and received IDs, $CANMON live frames,
+                                         //   $CANSEND=id,b0.. send, $CANLOOP self-test, $CANCLR clear.
+                                         // Src/can_test.c is local only (not in git): keep 0 in commits.
+#define ODRIVE_RIGHT_NODE_ID          0 // CAN node id of the right motor ODrive (axis0.config.can.node_id).
+#define ODRIVE_LEFT_NODE_ID           1 // CAN node id of the left motor ODrive.
+#define ODRIVE_STEPS_PER_REV      16384 // Virtual steps per motor revolution, matched to the AMT encoder's
+                                         // 16384 CPR. $100/$101 = ODRIVE_STEPS_PER_REV * motor revs per unit.
 #define ODRIVE_CAN_UPDATE_INTERVAL_MS 5 // Position command rate sent to each ODrive, in ms (5 = 200 Hz).
-                                         // Floor is ~3 ms: grbl/canbus.c drains one CAN TX message per 1 ms systick
-                                         // and two axes need two per cycle. odrive_can.c #errors out below 3.
-#define ODRIVE_REQUIRE_HEARTBEAT      0 // TEMPORARY bench-test bypass: 0 = stream positions blind, no closed-loop
-                                         // confirmation or fault detection. Set back to 1 once CAN heartbeat RX is
-                                         // sorted out.
+                                         // Floor is ~3 ms: grbl/canbus.c sends one CAN message per 1 ms
+                                         // tick and two motors need two per cycle. Below 3 will not build.
+#define ODRIVE_INDEX_TOLERANCE_REV 0.02f // Power-up check: how far (motor rev) an ODrive may be from its
+                                         // index. Further means it was not restarted with the STM32:
+                                         // alarm 17, then Reset and Unlock.
 
-// Soft limits, in motor revolutions (not mm, and independent of grblHAL's own
-// homing-based $130/$131 soft limits). Checked every time a position is about
-// to be sent to each ODrive - set these to whatever range is mechanically
-// safe for your linkage/pulleys. A violation raises Alarm_SoftLimit (same as
-// a normal soft limit trip) and stops streaming.
-#define ODRIVE_X_MIN_REV            -10.0f
-#define ODRIVE_X_MAX_REV             10.0f
-#define ODRIVE_Y_MIN_REV            -10.0f
-#define ODRIVE_Y_MAX_REV             10.0f
+// Soft limits and encoder offsets, in calibrated motor revolutions. These are DEFAULTS only:
+// the live values are $450-$456, set from ioSender's Settings tab (ODrive group), and these
+// are loaded only on first boot or after a settings reset ($RST=$).
+//   $450       soft limits enable
+//   $451/$452  right motor min/max
+//   $453/$454  left motor min/max
+//   $455/$456  right/left encoder offset: ODrive position with the arm at its calibrated zero.
+//              grblHAL position = ODrive position - offset. Takes effect at power-up or Unlock.
+// The soft limits are independent of grblHAL's homing-based $130/$131 limits. A violation
+// stops the motors at the limit and raises alarm 2 (soft limit).
+#define ODRIVE_SOFT_LIMITS_ENABLE         1
+#define ODRIVE_RIGHT_MIN_REV         -10.0f
+#define ODRIVE_RIGHT_MAX_REV          10.0f
+#define ODRIVE_LEFT_MIN_REV          -10.0f
+#define ODRIVE_LEFT_MAX_REV           10.0f
+#define ODRIVE_RIGHT_ENCODER_OFFSET_REV 0.0f
+#define ODRIVE_LEFT_ENCODER_OFFSET_REV  0.0f
 
 #if EEPROM_ENABLE >= 32
 #if SDCARD_ENABLE

@@ -36,11 +36,15 @@
 #include "grbl/pin_bits_masks.h"
 #include "grbl/state_machine.h"
 #include "grbl/machine_limits.h"
-#include "grbl/system.h"
-#include "grbl/alarms.h"
+#include "grbl/system.h"   // EYC: system_raise_alarm(), for the ODrive gate in stepperWakeUp()
+#include "grbl/alarms.h"   // EYC
 
-#if ODRIVE_CAN_ENABLE
+#if ODRIVE_CAN_ENABLE // EYC: ODrive motors over CAN
 #include "odrive_can.h"
+#endif
+
+#if CAN_TEST_ENABLE // EYC: local-only CAN tester, see my_machine.h
+#include "can_test.h"
 #endif
 
 #if I2C_ENABLE
@@ -668,10 +672,8 @@ static void stepperEnable (axes_signals_t enable, bool hold)
 static void stepperWakeUp (void)
 {
 #if ODRIVE_CAN_ENABLE
-    // Refuse to start motion unless every ODrive has confirmed (via CAN
-    // heartbeat) that it is already in closed loop control. This mirrors
-    // odrive_can_startup()'s boot-time gate for the case where an ODrive
-    // dropped offline/faulted after boot and then a new cycle is started.
+    // EYC: refuse to start motion until the ODrive power-up or Unlock sequence
+    // has finished and both ODrives report closed loop control over CAN.
     if(!odrive_can_ready()) {
         system_raise_alarm(Alarm_MotorFault);
         return;
@@ -1182,7 +1184,7 @@ static void stepperGoIdle (bool clear_signals)
 {
     STEPPER_TIMER->DIER &= ~TIM_DIER_UIE;
 
-#if ODRIVE_CAN_ENABLE
+#if ODRIVE_CAN_ENABLE // EYC: stop streaming positions to the ODrives
     odrive_can_set_streaming(false);
 #endif
 
@@ -3151,8 +3153,12 @@ bool driver_init (void)
 #include "grbl/plugins_init.h"
 
 #if ODRIVE_CAN_ENABLE
-    // Kept here rather than in grbl/plugins_init.h so the core submodule stays unmodified.
+    // EYC: kept here rather than in grbl/plugins_init.h so the core submodule stays unmodified.
     odrive_can_init();
+#endif
+
+#if CAN_TEST_ENABLE
+    can_test_init(); // EYC: after odrive_can_init(), so the ODrive filters take the first filter bank
 #endif
 
 #if MPG_ENABLE == 1

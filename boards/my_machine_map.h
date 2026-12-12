@@ -23,10 +23,10 @@
 #define IS_NUCLEO_BOB           // Wired directly to the Nucleo-64 headers.
 #define SERIAL_PORT             2 // USART2 via the ST-Link USB port: TX = PA2, RX = PA3
 
-// X and Y are driven by ODrives over CAN (see Src/odrive_can.c), so the step,
-// direction and limit pins below are placeholders that grblHAL requires to
-// exist. The step and direction outputs still toggle during motion: leave
-// these header pins unconnected.
+// The right and left motors (grblHAL axes X and Y) are driven by ODrives over
+// CAN (see Src/odrive_can.c), so the step, direction and limit pins below are
+// placeholders that grblHAL requires to exist. The step and direction outputs
+// still toggle during motion: leave these header pins unconnected.
 
 // Step outputs (placeholders, unused).
 #define X_STEP_PORT             GPIOA // D2
