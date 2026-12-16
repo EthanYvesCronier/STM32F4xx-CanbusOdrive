@@ -5,7 +5,7 @@
   Part of grblHAL
 
   Copyright (c) 2022 Jon Escombe
-  Copyright (c) 2024 Terje Io
+  Copyright (c) 2024-2026 Terje Io
 
   grblHAL is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -42,19 +42,18 @@ static CAN_HandleTypeDef hcan1 = {
 static can_rx_enqueue_fn rx_enqueue;
 static can_rx_ptr rx_callbacks[28] = {0};
 
-// EYC: CANBUS_RTR_FLAG support
 bool can_put (canbus_message_t message, bool ext_id)
 {
-    uint32_t TxMailbox, id = message.id & ~CANBUS_RTR_FLAG;
+    uint32_t TxMailbox;
     CAN_TxHeaderTypeDef TxHeader = {0};
 
     TxHeader.DLC = message.len;
     TxHeader.IDE = ext_id ? CAN_ID_EXT : CAN_ID_STD;
-    TxHeader.RTR = (message.id & CANBUS_RTR_FLAG) ? CAN_RTR_REMOTE : CAN_RTR_DATA;
+    TxHeader.RTR = message.remote ? CAN_RTR_REMOTE : CAN_RTR_DATA;
     if(ext_id)
-        TxHeader.ExtId = id;
+        TxHeader.ExtId = message.id;
     else
-        TxHeader.StdId = id;
+        TxHeader.StdId = message.id;
 
     return HAL_CAN_AddTxMessage(&hcan1, &TxHeader, message.data, &TxMailbox) == HAL_OK;
 }

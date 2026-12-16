@@ -99,57 +99,39 @@ static void SystemClock_Config (void)
 
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-    // EYC: internal RC oscillator (HSI), 16 MHz -> 180 MHz. Only trimmed to about
-    // +/-1%, which is outside what CAN at 500 kbit/s tolerates.
-    const RCC_OscInitTypeDef hsi_config = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+    RCC_OscInitTypeDef RCC_OscInitStruct = {
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
-        .PLL.PLLN = 360,
-        .PLL.PLLP = RCC_PLLP_DIV2,
-        .PLL.PLLQ = 2,
-        .PLL.PLLR = 2
-    };
-
-  #if NUCLEO_F446_USE_STLINK_CLOCK
-
-    // EYC: 8 MHz clock from the ST-Link's crystal (MCO, the Nucleo-64 default
-    // wiring) in HSE bypass mode, 8 MHz -> 180 MHz. Same PLL output and bus
-    // clocks as the HSI setup, but crystal accurate, which CAN needs.
-    // Needs HSE_VALUE = 8000000, see stm32f4xx_hal_conf.h.
-    RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
-#else
-        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
 #endif
-        .HSEState = RCC_HSE_BYPASS,
         .PLL.PLLState = RCC_PLL_ON,
-        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
-        .PLL.PLLM = 8,
         .PLL.PLLN = 360,
         .PLL.PLLP = RCC_PLLP_DIV2,
         .PLL.PLLQ = 2,
         .PLL.PLLR = 2
     };
-
-    // If the ST-Link clock is not connected (solder bridge SB50 open), HSE never
-    // becomes ready: fall back to the HSI setup so the board still boots.
-    if(HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
-        RCC_OscInitStruct = hsi_config;
-
-  #else
-    RCC_OscInitTypeDef RCC_OscInitStruct = hsi_config;
-  #endif
 
     #define APB1CLKDIV RCC_HCLK_DIV4
     #define APB2CLKDIV RCC_HCLK_DIV2
@@ -298,17 +280,33 @@ static void SystemClock_Config (void)
   #ifdef NUCLEO_F411
 
     RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
+#endif
+        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLN = 336,
         .PLL.PLLP = RCC_PLLP_DIV4,
         .PLL.PLLQ = 4
@@ -364,17 +362,32 @@ static void SystemClock_Config (void)
   #ifdef NUCLEO_F401
 
     RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
+#endif
         .PLL.PLLN = 336,
         .PLL.PLLP = RCC_PLLP_DIV4,
         .PLL.PLLQ = 4
@@ -400,6 +413,20 @@ static void SystemClock_Config (void)
 #endif
 
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
+
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE;
+  #else
+        RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  #endif
+        RCC_OscInitStruct.HSEState = RCC_HSE_OFF;
+        RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+        RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+        RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+        RCC_OscInitStruct.PLL.PLLM = 16;
+        if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+#endif
         Error_Handler();
     }
 
