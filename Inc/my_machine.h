@@ -174,9 +174,8 @@
 #define DEFAULT_HARD_LIMIT_ENABLE   Off // No limit switches fitted.
 #define CANBUS_ENABLE                 1 // CAN bus to the ODrives.
 #define CANBUS_BAUDRATE               2 // 500 kbit/s (index into baud[] in grbl/canbus.c).
-#define NUCLEO_F446_USE_STLINK_CLOCK  1 // Run from the ST-Link's 8 MHz crystal clock instead of the
-                                         // internal RC oscillator, which is not accurate enough for
-                                         // CAN receive. Falls back to internal if the clock is absent.
+// CAN receive needs the ST-Link's 8 MHz crystal clock, not the internal RC oscillator. The
+// "F446 Nucleo64" build configurations select it (NUCLEO_64_HSECLK=1, upstream default).
 
 // ODrive CAN Simple protocol motor control - replaces step/dir output for the right and left
 // motors (grblHAL axes X and Y respectively, until the IK exists). See Src/odrive_can.c for how
@@ -191,8 +190,7 @@
 #define ODRIVE_STEPS_PER_REV      16384 // Virtual steps per motor revolution, matched to the AMT encoder's
                                          // 16384 CPR. $100/$101 = ODRIVE_STEPS_PER_REV * motor revs per unit.
 #define ODRIVE_CAN_UPDATE_INTERVAL_MS 5 // Position command rate sent to each ODrive, in ms (5 = 200 Hz).
-                                         // Floor is ~3 ms: grbl/canbus.c sends one CAN message per 1 ms
-                                         // tick and two motors need two per cycle. Below 3 will not build.
+                                         // 1 ms is the fastest; see Src/odrive_can.c for the bus load.
 #define ODRIVE_INDEX_TOLERANCE_REV 0.02f // Power-up check: how far (motor rev) an ODrive may be from its
                                          // index. Further means it was not restarted with the STM32:
                                          // alarm 17, then Reset and Unlock.

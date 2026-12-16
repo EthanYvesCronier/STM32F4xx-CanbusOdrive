@@ -107,7 +107,7 @@
   Encoder positions are read with a CAN remote (RTR) request for
   Get_Encoder_Estimates, since this ODrive firmware does not answer an
   ordinary empty frame. RTR frames go through the normal grblHAL TX queue,
-  flagged with CANBUS_RTR_FLAG (Inc/driver.h).
+  with canbus_message_t.remote set.
 
   grblHAL is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -173,27 +173,22 @@
 #define ODRIVE_STEPS_PER_REV 16384
 #endif
 
-// Position command rate. The floor here is set by grblHAL's CAN layer, not by
-// the bus: canbus_poll() in grbl/canbus.c dequeues exactly ONE message per 1 ms
-// systick, so the whole system can sustain 1000 frames/s total. Two motors means
-// two frames per cycle, so the average load is (2 / interval) frames per ms and
-// the interval must stay meaningfully above 2 ms or the 8-entry TX ring (7
-// usable) backs up and canbus_queue_tx() starts silently dropping frames.
+// Position command rate. canbus_poll() in grbl/canbus.c hands every queued
+// message to the CAN hardware each 1 ms systick, up to the STM32's three
+// transmit mailboxes, so both motors' frames for a cycle leave in the same tick.
+// The limit is bus load: an 8-byte standard-ID frame is ~111 bits worst case,
+// about 0.22 ms at 500 kbit/s, and each cycle sends two.
 //
-//   10 ms -> 0.2 frames/ms   very safe, but visibly choppy without feedforward
-//    5 ms -> 0.4 frames/ms   default: smooth, 60% headroom
-//    4 ms -> 0.5 frames/ms   fine
-//    3 ms -> 0.67 frames/ms  tight; one stalled foreground pass eats the margin
-//    2 ms -> 1.0 frames/ms   saturated, do not use
-//
-// Bus bandwidth is not the constraint: an 8-byte standard-ID frame is ~111 bits
-// worst case, so at 500 kbit/s two frames every 5 ms is under 9% bus load.
+//   10 ms ->  4% bus load    visibly choppy without feedforward
+//    5 ms ->  9% bus load    default: smooth, plenty of headroom
+//    2 ms -> 22% bus load    smoother still
+//    1 ms -> 44% bus load    the fastest possible (one cycle per systick)
 #ifndef ODRIVE_CAN_UPDATE_INTERVAL_MS
 #define ODRIVE_CAN_UPDATE_INTERVAL_MS 5 // 200 Hz
 #endif
 
-#if ODRIVE_CAN_UPDATE_INTERVAL_MS < 3
-#error "ODRIVE_CAN_UPDATE_INTERVAL_MS is too low: grbl/canbus.c drains only one CAN TX message per 1 ms systick, so two motors cannot be sustained below ~3 ms. See the comment above."
+#if ODRIVE_CAN_UPDATE_INTERVAL_MS < 1
+#error "ODRIVE_CAN_UPDATE_INTERVAL_MS must be at least 1: position frames are sent from the 1 ms systick."
 #endif
 
 #ifndef ODRIVE_HEARTBEAT_TIMEOUT_MS
@@ -497,8 +492,9 @@ static bool odrive_request_encoder (odrive_axis_t *ax)
 {
     canbus_message_t msg = {0};
 
-    msg.id = ((uint32_t)ax->node_id << 5) | ODRIVE_CMD_GET_ENCODER_ESTIMATES | CANBUS_RTR_FLAG;
+    msg.id = ((uint32_t)ax->node_id << 5) | ODRIVE_CMD_GET_ENCODER_ESTIMATES;
     msg.len = 8; // length of the reply being requested
+    msg.remote = true;
 
     return canbus_queue_tx(msg, false);
 }

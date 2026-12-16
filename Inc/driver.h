@@ -335,6 +335,4 @@ void ioports_init(pin_group_pins_t *aux_inputs, pin_group_pins_t *aux_outputs);
 void ioports_init_analog (pin_group_pins_t *aux_inputs, pin_group_pins_t *aux_outputs);
 void ioports_event (input_signal_t *input);
 
-#define CANBUS_RTR_FLAG (1UL << 30) // EYC: OR into canbus_message_t.id to send a remote (RTR) frame
-
 #endif // __DRIVER_H__
